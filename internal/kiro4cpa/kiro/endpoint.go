@@ -27,6 +27,25 @@ func effectiveProfileARN(c Credential) string {
 	return c.ProfileArn
 }
 
+// managementProfileARN returns the profileArn query parameter required by
+// management.{region}.kiro.dev endpoints (getUsageLimits, ListAvailableModels).
+// API key accounts omit profileArn; enterprise accounts only use their real ARN;
+// Builder ID and Social accounts use their shared placeholder ARN when unset.
+func managementProfileARN(c Credential) string {
+	switch {
+	case c.AuthMethod == AuthMethodAPIKey:
+		return ""
+	case enterpriseAccount(c):
+		return effectiveProfileARN(c)
+	case effectiveProfileARN(c) != "":
+		return effectiveProfileARN(c)
+	case c.AuthMethod == AuthMethodSocial:
+		return socialPlaceholderARN
+	default:
+		return builderIDPlaceholderARN
+	}
+}
+
 func restRegionCandidates(c Credential) []string {
 	primary := c.restRegion()
 	if primary == "eu-central-1" {
@@ -49,11 +68,18 @@ func managementTargets(c Credential) ([]managementTarget, error) {
 		return []managementTarget{{regionFromARN(c.ProfileArn), c.ProfileArn}}, nil
 	}
 	var targets []managementTarget
+	defaultARN := managementProfileARN(c)
 	for _, region := range restRegionCandidates(c) {
-		if arn := effectiveProfileARN(c); arn != "" {
-			targets = append(targets, managementTarget{region, arn})
+		if defaultARN != "" {
+			targets = append(targets, managementTarget{region, defaultARN})
 		}
-		targets = append(targets, managementTarget{region, ""})
+		if c.AuthMethod == AuthMethodAPIKey || enterpriseAccount(c) {
+			targets = append(targets, managementTarget{region, ""})
+		} else if c.AuthMethod == AuthMethodSocial && defaultARN != socialPlaceholderARN {
+			targets = append(targets, managementTarget{region, socialPlaceholderARN})
+		} else if c.AuthMethod != AuthMethodSocial && defaultARN != builderIDPlaceholderARN {
+			targets = append(targets, managementTarget{region, builderIDPlaceholderARN})
+		}
 	}
 	return targets, nil
 }
@@ -72,7 +98,6 @@ func validateRegion(region string) error {
 }
 
 // streamingProfileARN is the profileArn injected into generateAssistantResponse.
-// Placeholders are only valid there; usage and model calls send the real ARN or none.
 func streamingProfileARN(c Credential) string {
 	switch {
 	case c.AuthMethod == AuthMethodAPIKey:
@@ -106,7 +131,7 @@ func apiHost(cfg config.PluginConfig, region string, management bool) string {
 }
 
 func listModelsURL(c Credential, cfg config.PluginConfig, nextToken string) string {
-	return listModelsURLWith(c, cfg, c.restRegion(), effectiveProfileARN(c), nextToken)
+	return listModelsURLWith(c, cfg, c.restRegion(), managementProfileARN(c), nextToken)
 }
 
 func listModelsURLWith(c Credential, cfg config.PluginConfig, region, profileArn, nextToken string) string {

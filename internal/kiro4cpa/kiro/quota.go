@@ -146,7 +146,7 @@ func sendUsageRequest(ctx context.Context, c Credential, cfg config.PluginConfig
 }
 
 func usageLimitsURL(c Credential, cfg config.PluginConfig) string {
-	return usageLimitsURLWith(c, cfg, c.restRegion(), effectiveProfileARN(c))
+	return usageLimitsURLWith(c, cfg, c.restRegion(), managementProfileARN(c))
 }
 
 func usageLimitsURLWith(c Credential, cfg config.PluginConfig, region, profileArn string) string {

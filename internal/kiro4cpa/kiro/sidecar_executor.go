@@ -541,8 +541,9 @@ func Probe(ctx context.Context, rawAuthJSON []byte, proxyURL string, errorRules 
 	// 1. Quota / Ban / Identity check via getUsageLimits?isEmailRequired=true
 	if cred.AuthMethod != AuthMethodAPIKey {
 		limits, qResp, qErr := FetchUsageLimits(ctx, cred, cfg)
-		if qErr != nil && qResp != nil && qResp.StatusCode == http.StatusBadRequest &&
-			strings.Contains(string(qResp.Body), "Invalid profileArn") &&
+		if qErr != nil && qResp != nil &&
+			((qResp.StatusCode == http.StatusBadRequest && strings.Contains(string(qResp.Body), "Invalid profileArn")) ||
+				(qResp.StatusCode == http.StatusForbidden && !isAccountBlocked(&UpstreamError{Status: qResp.StatusCode, Kind: ErrForbidden, Body: string(qResp.Body)}))) &&
 			effectiveProfileARN(cred) == "" && cred.AuthMethod == AuthMethodIDC {
 			if resolved, pErr := discoverProfileCtx(ctx, cred, cfg); pErr == nil && effectiveProfileARN(resolved) != "" {
 				cred.ProfileArn = resolved.ProfileArn

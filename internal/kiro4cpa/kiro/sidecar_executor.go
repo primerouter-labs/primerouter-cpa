@@ -506,8 +506,9 @@ type ProbeOutput struct {
 	AccountTier       string               `json:"account_tier,omitempty"`
 	Email             string               `json:"email,omitempty"`
 	Models            []string               `json:"models,omitempty"`
-	UpstreamModels    []models.UpstreamModel `json:"-"`
-	CatalogConfig     config.PluginConfig    `json:"-"`
+	UpstreamModels       []models.UpstreamModel `json:"-"`
+	CatalogConfig        config.PluginConfig    `json:"-"`
+	DiscoveredProfileArn string                 `json:"-"`
 	QuotaJSON         map[string]any         `json:"quota_json,omitempty"`
 	QuotaSnapshot     *facts.QuotaSnapshot `json:"quota_snapshot,omitempty"`
 	RateLimitHeaders  map[string]string    `json:"rate_limit_headers,omitempty"`
@@ -529,9 +530,26 @@ func Probe(ctx context.Context, rawAuthJSON []byte, proxyURL string, errorRules 
 	ctx = hostapi.WithHTTPClient(ctx, client)
 	cfg := config.Get()
 
+	// 0. Discover missing enterprise profileArn before calling management APIs.
+	if effectiveProfileARN(cred) == "" && enterpriseAccount(cred) {
+		if resolved, pErr := resolveEnterpriseProfileCtx(ctx, cred, cfg); pErr == nil && effectiveProfileARN(resolved) != "" {
+			cred.ProfileArn = resolved.ProfileArn
+			out.DiscoveredProfileArn = resolved.ProfileArn
+		}
+	}
+
 	// 1. Quota / Ban / Identity check via getUsageLimits?isEmailRequired=true
 	if cred.AuthMethod != AuthMethodAPIKey {
 		limits, qResp, qErr := FetchUsageLimits(ctx, cred, cfg)
+		if qErr != nil && qResp != nil && qResp.StatusCode == http.StatusBadRequest &&
+			strings.Contains(string(qResp.Body), "Invalid profileArn") &&
+			effectiveProfileARN(cred) == "" && cred.AuthMethod == AuthMethodIDC {
+			if resolved, pErr := discoverProfileCtx(ctx, cred, cfg); pErr == nil && effectiveProfileARN(resolved) != "" {
+				cred.ProfileArn = resolved.ProfileArn
+				out.DiscoveredProfileArn = resolved.ProfileArn
+				limits, qResp, qErr = FetchUsageLimits(ctx, cred, cfg)
+			}
+		}
 		if qResp != nil {
 			out.UpstreamStatus = qResp.StatusCode
 			out.UpstreamBody = string(qResp.Body)
@@ -777,7 +795,8 @@ func RefreshToken(ctx context.Context, rawAuthJSON []byte, proxyURL string, erro
 	ctx = hostapi.WithHTTPClient(ctx, client)
 
 	now := time.Now().UTC()
-	updated, resp, errRefresh := RefreshCredentialCtx(ctx, cred, config.Get(), now)
+	cfg := config.Get()
+	updated, resp, errRefresh := RefreshCredentialCtx(ctx, cred, cfg, now)
 	if resp != nil {
 		out.UpstreamStatus = resp.StatusCode
 		out.UpstreamBody = string(resp.Body)
@@ -789,6 +808,13 @@ func RefreshToken(ctx context.Context, rawAuthJSON []byte, proxyURL string, erro
 		out.Error = errRefresh.Error()
 		out.ErrorKind, out.RetryAfterMs = facts.ClassifyError("kiro", out.UpstreamStatus, out.UpstreamErrorCode, []byte(out.UpstreamBody), out.RateLimitHeaders, errorRules)
 		return out, nil
+	}
+
+	// Recover missing enterprise profileArn during refresh without discarding a rotated token.
+	if effectiveProfileARN(updated) == "" && (enterpriseAccount(updated) || (updated.AuthMethod == AuthMethodIDC && strings.TrimSpace(updated.Provider) == "")) {
+		if resolved, pErr := discoverProfileCtx(ctx, updated, cfg); pErr == nil && effectiveProfileARN(resolved) != "" {
+			updated.ProfileArn = resolved.ProfileArn
+		}
 	}
 
 	mergedBytes, errMerge := mergeCredential(fields, updated)

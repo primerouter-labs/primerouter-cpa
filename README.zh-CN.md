@@ -20,7 +20,7 @@
 
 ## 这个仓库是什么？
 
-`primerouter-cpa` 是 [PrimeRouter](https://github.com/primerouter-labs/primerouter) 基于上游 [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)（当前基线 `v8.1.31`，MIT 协议）与嵌入式 `kiro4cpa`（`v1.0.12`，MIT 协议）维护的开源 Sidecar 分支。
+`primerouter-cpa` 是 [PrimeRouter](https://github.com/primerouter-labs/primerouter) 基于上游 [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)（当前基线 `v8.1.36`，MIT 协议）与嵌入式 `kiro4cpa`（`v1.0.17`，MIT 协议）维护的开源 Sidecar 分支。
 
 它**不是**面向个人独立部署的代理软件或 Web 管理面板，只用于编译单个确定性的静态 Go 二进制（`./cmd/primerouter-cpa-sidecar`），运行在 PrimeRouter 的 AMD SEV-SNP **Attested Worker** 内，专门服务 **`kiro_cpa` 渠道**。
 
@@ -39,19 +39,19 @@
 
 ## 代码审计导读（相对上游的改动）
 
-PrimeRouter 在上游 `CLIProxyAPI v8.1.31` 之上的全部代码集中在 4 个独立目录（另含 `vendor/` 锁定的 Go 依赖）：
+PrimeRouter 在上游 `CLIProxyAPI v8.1.36` 之上的全部代码集中在 4 个独立目录（另含 `vendor/` 锁定的 Go 依赖）：
 
 | 目录 | 职责 |
 | --- | --- |
 | [`cmd/primerouter-cpa-sidecar/`](cmd/primerouter-cpa-sidecar/) | 极简纯 UDS 启动入口（仅 `--uds`、`--auth-secret`，共 53 行） |
 | [`internal/sidecar/`](internal/sidecar/) | 私有 UDS HTTP 服务、纯内存按请求凭据存储、执行器封装与结构化 JSON 日志 |
 | [`internal/facts/`](internal/facts/) | 原始上游用量事实提取、结构化错误分类与 `quota_snapshot` v1 上报 |
-| [`internal/kiro4cpa/`](internal/kiro4cpa/) | 内嵌 `kiro4cpa`（`v1.0.12`）渠道实现、EventStream / SSE 转换、思考块与工具调用处理、Kiro 额度与刷新 |
+| [`internal/kiro4cpa/`](internal/kiro4cpa/) | 内嵌 `kiro4cpa`（`v1.0.17`）渠道实现、EventStream / SSE 转换、思考块与工具调用处理、Kiro 额度与刷新 |
 
-查看相对上游 `v8.1.31` 的全部非 vendor 改动：
+查看相对上游 `v8.1.36` 的全部非 vendor 改动：
 
 ```sh
-git diff --stat v8.1.31..HEAD -- ':!vendor/'
+git diff --stat v8.1.36..HEAD -- ':!vendor/'
 ```
 
 ## 可复现构建与 SHA-256 核验
@@ -77,6 +77,6 @@ sha256sum primerouter-cpa-sidecar
 
 ## 上游致谢与许可证
 
-- 基于 [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)（`v8.1.31`）构建，遵循 [MIT License](LICENSE)。
-- [`internal/kiro4cpa/`](internal/kiro4cpa/) 内嵌 `kiro4cpa`（`v1.0.12`），遵循其 [MIT License](internal/kiro4cpa/LICENSE)。
+- 基于 [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)（`v8.1.36`）构建，遵循 [MIT License](LICENSE)。
+- [`internal/kiro4cpa/`](internal/kiro4cpa/) 内嵌 `kiro4cpa`（`v1.0.17`），遵循其 [MIT License](internal/kiro4cpa/LICENSE)。
 - 上游 CLIProxyAPI 的独立部署说明与桌面生态请直接访问上游仓库；本分支 README 移除了与 Sidecar 无关的第三方赞助广告及消费端面板说明，方便安全审计人员直接核验实际执行面。

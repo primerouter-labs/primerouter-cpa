@@ -20,7 +20,7 @@
 
 ## Что это за репозиторий?
 
-`primerouter-cpa` — это открытый форк [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (база `v8.1.31`, лицензия MIT) со встроенным провайдером `kiro4cpa` (`v1.0.12`, MIT), поддерживаемый для [PrimeRouter](https://github.com/primerouter-labs/primerouter).
+`primerouter-cpa` — это открытый форк [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (база `v8.1.36`, лицензия MIT) со встроенным провайдером `kiro4cpa` (`v1.0.17`, MIT), поддерживаемый для [PrimeRouter](https://github.com/primerouter-labs/primerouter).
 
 Это **не** самостоятельный прокси для конечных пользователей и не веб-панель управления. Репозиторий собирает один детерминированный статический бинарник Go (`./cmd/primerouter-cpa-sidecar`), который запускается внутри AMD SEV-SNP **Attested Worker** исключительно для обслуживания канала **`kiro_cpa`**.
 
@@ -39,19 +39,19 @@
 
 ## Карта аудита (отличия от upstream)
 
-Изменения PrimeRouter поверх upstream `CLIProxyAPI v8.1.31` сосредоточены в четырёх каталогах (плюс зафиксированные зависимости Go в `vendor/`):
+Изменения PrimeRouter поверх upstream `CLIProxyAPI v8.1.36` сосредоточены в четырёх каталогах (плюс зафиксированные зависимости Go в `vendor/`):
 
 | Каталог | Назначение |
 | --- | --- |
 | [`cmd/primerouter-cpa-sidecar/`](cmd/primerouter-cpa-sidecar/) | Минимальная точка входа только для UDS (`--uds`, `--auth-secret`, 53 строки) |
 | [`internal/sidecar/`](internal/sidecar/) | Приватный HTTP-сервер на UDS, хранилище ключей в памяти на запрос, обёртка исполнителя и JSON-логирование |
 | [`internal/facts/`](internal/facts/) | Извлечение исходной статистики использования, классификация ошибок и снимки квот (`v1`) |
-| [`internal/kiro4cpa/`](internal/kiro4cpa/) | Встроенный провайдер `kiro4cpa` (`v1.0.12`), трансляция EventStream / SSE, обработка рассуждений и инструментов, квоты и обновление токенов Kiro |
+| [`internal/kiro4cpa/`](internal/kiro4cpa/) | Встроенный провайдер `kiro4cpa` (`v1.0.17`), трансляция EventStream / SSE, обработка рассуждений и инструментов, квоты и обновление токенов Kiro |
 
-Посмотреть все изменения без учёта `vendor/` относительно `v8.1.31`:
+Посмотреть все изменения без учёта `vendor/` относительно `v8.1.36`:
 
 ```sh
-git diff --stat v8.1.31..HEAD -- ':!vendor/'
+git diff --stat v8.1.36..HEAD -- ':!vendor/'
 ```
 
 ## Воспроизводимая сборка и проверка SHA-256
@@ -77,6 +77,6 @@ sha256sum primerouter-cpa-sidecar
 
 ## Благодарности и лицензия
 
-- Основан на [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (`v8.1.31`), распространяется по лицензии [MIT](LICENSE).
-- Содержит встроенный `kiro4cpa` (`v1.0.12`) в [`internal/kiro4cpa/`](internal/kiro4cpa/) ([лицензия MIT](internal/kiro4cpa/LICENSE)).
+- Основан на [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (`v8.1.36`), распространяется по лицензии [MIT](LICENSE).
+- Содержит встроенный `kiro4cpa` (`v1.0.17`) в [`internal/kiro4cpa/`](internal/kiro4cpa/) ([лицензия MIT](internal/kiro4cpa/LICENSE)).
 - Оригинальная документация и сторонние панели CLIProxyAPI находятся в upstream-репозитории; из README этого форка удалены сторонние спонсорские ссылки и нерелевантные пользовательские руководства, чтобы упростить аудит сайдкара.

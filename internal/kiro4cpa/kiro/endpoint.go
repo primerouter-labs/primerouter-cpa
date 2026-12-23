@@ -35,6 +35,35 @@ func restRegionCandidates(c Credential) []string {
 	return []string{"us-east-1", "eu-central-1"}
 }
 
+type managementTarget struct {
+	region, profileArn string
+}
+
+// A selected enterprise profile defines the entitlement. Never replace it
+// with an unscoped request or use the OIDC login region for that profile.
+func managementTargets(c Credential) ([]managementTarget, error) {
+	if enterpriseAccount(c) && effectiveProfileARN(c) != "" {
+		if !validEnterpriseARN(c.ProfileArn) {
+			return nil, errProfileRejected
+		}
+		return []managementTarget{{regionFromARN(c.ProfileArn), c.ProfileArn}}, nil
+	}
+	var targets []managementTarget
+	for _, region := range restRegionCandidates(c) {
+		if arn := effectiveProfileARN(c); arn != "" {
+			targets = append(targets, managementTarget{region, arn})
+		}
+		targets = append(targets, managementTarget{region, ""})
+	}
+	return targets, nil
+}
+
+func profileRejected(c Credential, up *UpstreamError) bool {
+	return enterpriseAccount(c) && effectiveProfileARN(c) != "" &&
+		(up.Kind == ErrBadRequest || up.Kind == ErrForbidden) &&
+		strings.Contains(up.Body, "Invalid profileArn")
+}
+
 func validateRegion(region string) error {
 	if !regionPattern.MatchString(region) {
 		return fmt.Errorf("invalid kiro region %q", region)

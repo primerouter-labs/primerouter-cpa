@@ -223,10 +223,39 @@ func (s *AuthStore) Probe(ctx context.Context, authID string, errorRules []facts
 	if err != nil {
 		return nil, http.StatusBadGateway, err
 	}
+	if res.OK && res.DiscoveredProfileArn != "" {
+		s.applyDiscoveredProfileArn(ctx, authID, item.AccountKey, item.ChannelCode, "kiro", res.DiscoveredProfileArn)
+	}
 	if res.OK && (len(res.Models) > 0 || len(res.UpstreamModels) > 0) {
 		s.registerProbedCatalog(ctx, authID, item.AccountKey, item.ChannelCode, "kiro", res.UpstreamModels, res.Models, res.CatalogConfig)
 	}
 	return res, http.StatusOK, nil
+}
+
+func (s *AuthStore) applyDiscoveredProfileArn(ctx context.Context, authID, accountKey, channelCode, provider, profileArn string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	item, stillLoaded := s.items[authID]
+	if !stillLoaded || item == nil || item.AccountKey != accountKey || item.ChannelCode != channelCode || item.Provider != provider {
+		return
+	}
+	item.AuthJSON = cloneAuthMap(item.AuthJSON)
+	item.AuthJSON["profileArn"] = profileArn
+	if rawBytes, err := json.Marshal(item.AuthJSON); err == nil {
+		item.RawAuthJSON = rawBytes
+		if existing, ok := s.coreManager.GetByID(authID); ok && existing != nil {
+			updated := existing.Clone()
+			if updated.Metadata == nil {
+				updated.Metadata = map[string]any{}
+			}
+			updated.Metadata["profileArn"] = profileArn
+			if updated.Attributes == nil {
+				updated.Attributes = map[string]string{}
+			}
+			updated.Attributes["raw_auth_json"] = string(rawBytes)
+			_, _ = s.coreManager.Update(coreauth.WithSkipPersist(ctx), updated)
+		}
+	}
 }
 
 func hasNonEmptyModel(ids []string) bool {

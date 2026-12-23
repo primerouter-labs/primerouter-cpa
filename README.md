@@ -20,7 +20,7 @@
 
 ## What Is This Repository?
 
-`primerouter-cpa` is [PrimeRouter](https://github.com/primerouter-labs/primerouter)'s open-source sidecar fork of upstream [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (currently based on `v8.1.31`, MIT License) with embedded `kiro4cpa` (`v1.0.12`, MIT License).
+`primerouter-cpa` is [PrimeRouter](https://github.com/primerouter-labs/primerouter)'s open-source sidecar fork of upstream [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (currently based on `v8.1.36`, MIT License) with embedded `kiro4cpa` (`v1.0.17`, MIT License).
 
 It is **not** a standalone consumer proxy or management dashboard. It builds a single deterministic static Go binary (`./cmd/primerouter-cpa-sidecar`) executed inside PrimeRouter's AMD SEV-SNP **Attested Worker** solely to serve the **`kiro_cpa` channel**.
 
@@ -39,19 +39,19 @@ For the full threat model, see [PrimeRouter SECURITY.md](https://github.com/prim
 
 ## Audit Guide (What Changed vs Upstream)
 
-PrimeRouter's additions live cleanly in four directories above upstream `CLIProxyAPI v8.1.31` (plus vendored Go dependencies in `vendor/`):
+PrimeRouter's additions live cleanly in four directories above upstream `CLIProxyAPI v8.1.36` (plus vendored Go dependencies in `vendor/`):
 
 | Path | Role |
 | --- | --- |
 | [`cmd/primerouter-cpa-sidecar/`](cmd/primerouter-cpa-sidecar/) | Minimal UDS-only sidecar entrypoint (`--uds`, `--auth-secret`, 53 lines) |
 | [`internal/sidecar/`](internal/sidecar/) | Private UDS HTTP server, per-request in-memory auth store, executor wrapper, JSON logging |
 | [`internal/facts/`](internal/facts/) | Verbatim upstream usage extraction, structured error classification, and quota snapshot (`v1`) reporting |
-| [`internal/kiro4cpa/`](internal/kiro4cpa/) | Embedded `kiro4cpa` (`v1.0.12`) provider, event-stream / SSE translation, reasoning & tool handling, Kiro quota/refresh |
+| [`internal/kiro4cpa/`](internal/kiro4cpa/) | Embedded `kiro4cpa` (`v1.0.17`) provider, event-stream / SSE translation, reasoning & tool handling, Kiro quota/refresh |
 
-To inspect every non-vendored change relative to upstream `v8.1.31`:
+To inspect every non-vendored change relative to upstream `v8.1.36`:
 
 ```sh
-git diff --stat v8.1.31..HEAD -- ':!vendor/'
+git diff --stat v8.1.36..HEAD -- ':!vendor/'
 ```
 
 ## Reproducible Build & SHA-256 Verification
@@ -77,6 +77,6 @@ Replace `<VERSION>` and `<COMMIT>` with the `version` and `gitCommit` values dis
 
 ## Upstream Attribution & License
 
-- Built on [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (`v8.1.31`), licensed under the [MIT License](LICENSE).
-- Includes embedded `kiro4cpa` (`v1.0.12`) under [`internal/kiro4cpa/`](internal/kiro4cpa/) ([MIT License](internal/kiro4cpa/LICENSE)).
+- Built on [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (`v8.1.36`), licensed under the [MIT License](LICENSE).
+- Includes embedded `kiro4cpa` (`v1.0.17`) under [`internal/kiro4cpa/`](internal/kiro4cpa/) ([MIT License](internal/kiro4cpa/LICENSE)).
 - Original upstream CLIProxyAPI documentation and standalone tooling live at the upstream repository; this fork removes unrelated third-party sponsor links and consumer dashboards from its README so auditors can inspect the sidecar surface directly.

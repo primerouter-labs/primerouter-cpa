@@ -22,18 +22,9 @@ const (
 // FetchModelCatalog queries Kiro ListAvailableModels with context & proxy transport.
 func FetchModelCatalog(ctx context.Context, c Credential, cfg config.PluginConfig) ([]models.UpstreamModel, *hostapi.HTTPResponse, error) {
 	headers := managementHeaders(c, cfg, cfg.ClientVersion)
-	regions := restRegionCandidates(c)
-
-	type attempt struct {
-		region     string
-		profileArn string
-	}
-	var attempts []attempt
-	for _, reg := range regions {
-		if arn := effectiveProfileARN(c); arn != "" {
-			attempts = append(attempts, attempt{region: reg, profileArn: arn})
-		}
-		attempts = append(attempts, attempt{region: reg, profileArn: ""})
+	attempts, err := managementTargets(c)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	var lastResp *hostapi.HTTPResponse
@@ -51,6 +42,9 @@ func FetchModelCatalog(ctx context.Context, c Credential, cfg config.PluginConfi
 		var up *UpstreamError
 		if errors.As(err, &up) {
 			if up.Kind == ErrTokenInvalid || unsupportedManagementVersion(up.Status, []byte(up.Body)) {
+				return nil, lastResp, err
+			}
+			if profileRejected(c, up) {
 				return nil, lastResp, err
 			}
 			shouldRetry := up.Status == http.StatusForbidden ||
@@ -90,7 +84,9 @@ func fetchModelCatalogPages(ctx context.Context, c Credential, cfg config.Plugin
 		var body struct {
 			Models []struct {
 				models.UpstreamModel
-				Schema any `json:"additionalModelRequestFieldsSchema"`
+				Schema     any `json:"additionalModelRequestFieldsSchema"`
+				Multiplier any `json:"rateMultiplier"`
+				Unit       any `json:"rateUnit"`
 			} `json:"models"`
 			NextToken string `json:"nextToken"`
 		}
@@ -98,6 +94,12 @@ func fetchModelCatalogPages(ctx context.Context, c Credential, cfg config.Plugin
 			return nil, lastResp, fmt.Errorf("decode kiro models: %w", err)
 		}
 		for _, entry := range body.Models {
+			if multiplier, ok := entry.Multiplier.(float64); ok && multiplier >= 0 {
+				entry.RateMultiplier = &multiplier
+			}
+			if unit, ok := entry.Unit.(string); ok {
+				entry.RateUnit = models.RateUnit(unit)
+			}
 			// Store only the enum, not the full schema in every credential.
 			entry.SupportedEfforts = schemaEfforts(entry.Schema)
 			all = append(all, entry.UpstreamModel)

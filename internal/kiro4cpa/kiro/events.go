@@ -98,7 +98,7 @@ func DecodeEvent(f Frame) (Event, error) {
 	case "meteringEvent":
 		ev.Metering = &MeteringEvent{}
 		target = ev.Metering
-	case "metadataEvent":
+	case "metadataEvent", "messageMetadataEvent":
 		ev.Metadata = &MetadataEvent{}
 		target = ev.Metadata
 	default:
@@ -108,7 +108,7 @@ func DecodeEvent(f Frame) (Event, error) {
 		return Event{}, fmt.Errorf("decode %s: %w", f.EventType(), err)
 	}
 	switch f.EventType() {
-	case "contextUsageEvent", "meteringEvent", "metadataEvent":
+	case "contextUsageEvent", "meteringEvent", "metadataEvent", "messageMetadataEvent":
 		if trimmed := bytes.TrimSpace(f.Payload); len(trimmed) > 0 && trimmed[0] == '{' {
 			copied := make([]byte, len(trimmed))
 			copy(copied, trimmed)

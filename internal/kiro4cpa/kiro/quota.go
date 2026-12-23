@@ -70,18 +70,9 @@ const quotaActive = "ACTIVE"
 // FetchUsageLimits queries Kiro getUsageLimits (with isEmailRequired=true) synchronously.
 func FetchUsageLimits(ctx context.Context, cred Credential, cfg config.PluginConfig) (*UsageLimitsResponse, *hostapi.HTTPResponse, error) {
 	version := usageAPIClientVersion
-	regions := restRegionCandidates(cred)
-
-	type attempt struct {
-		region     string
-		profileArn string
-	}
-	var attempts []attempt
-	for _, reg := range regions {
-		if arn := effectiveProfileARN(cred); arn != "" {
-			attempts = append(attempts, attempt{region: reg, profileArn: arn})
-		}
-		attempts = append(attempts, attempt{region: reg, profileArn: ""})
+	attempts, err := managementTargets(cred)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	var lastResp *hostapi.HTTPResponse
@@ -112,7 +103,11 @@ func FetchUsageLimits(ctx context.Context, cred Credential, cfg config.PluginCon
 			return &parsed, resp, nil
 		}
 
-		if up := classifyUpstream(resp.StatusCode, resp.Body); up.Kind == ErrTokenInvalid {
+		up := classifyUpstream(resp.StatusCode, resp.Body)
+		if up.Kind == ErrTokenInvalid {
+			return nil, resp, up
+		}
+		if profileRejected(cred, up) {
 			return nil, resp, up
 		}
 		bodyStr := string(resp.Body)

@@ -141,7 +141,7 @@ func applyRefresh(c Credential, body []byte, now time.Time) (Credential, error) 
 	if r.RefreshToken != "" {
 		c.RefreshToken = r.RefreshToken
 	}
-	if r.ProfileArn != "" {
+	if r.ProfileArn != "" && (effectiveProfileARN(c) == "" || !enterpriseAccount(c)) {
 		c.ProfileArn = r.ProfileArn
 	}
 	lifetime := defaultTokenLifetime
@@ -153,8 +153,18 @@ func applyRefresh(c Credential, body []byte, now time.Time) (Credential, error) 
 }
 
 func refreshFailure(status int, body []byte) error {
-	if status == http.StatusBadRequest && strings.Contains(string(body), "invalid_grant") {
-		return ErrInvalidGrant
+	// A description mentioning invalid_grant is not a permanent rejection.
+	// Accept the OAuth code, the AWS IdC exception, and the plain-text reply.
+	if status == http.StatusBadRequest {
+		var problem struct {
+			Code string `json:"error"`
+			Type string `json:"__type"`
+		}
+		if strings.TrimSpace(string(body)) == "invalid_grant" ||
+			json.Unmarshal(body, &problem) == nil && (problem.Code == "invalid_grant" ||
+				problem.Code == "" && problem.Type == "InvalidGrantException") {
+			return ErrInvalidGrant
+		}
 	}
 	return classifyUpstream(status, body)
 }
